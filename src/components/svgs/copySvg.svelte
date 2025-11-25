@@ -5,6 +5,7 @@
   import { cn } from "@/utils/cn";
   import { clipboard } from "@/utils/clipboard";
   import { getPrefixFromSvgUrl, prefixSvgIds } from "@/utils/prefixSvgIds";
+  import { convertSvgToReact } from "@/utils/convertSvgToReact";
   import { copyToClipboard as figmaCopyToClipboard } from "@/figma/copy-to-clipboard";
   import { settingsStore } from "@/stores/settings.store";
 
@@ -65,7 +66,7 @@
   let optimize = $derived($settingsStore.optimizeSvgs);
 
   const getSvgUrl = () => {
-    let svgUrlToCopy;
+    let svgUrlToCopy: string | undefined;
     const dark = document.documentElement.classList.contains("dark");
 
     if (isWordmarkSvg) {
@@ -141,6 +142,34 @@
     }
 
     toast.success("Copied to clipboard", {
+      description: `${svgInfo.title} - ${category}`,
+    });
+  };
+
+  // Copy SVG optimized for React:
+  const copyToClipboardReactOptimized = async () => {
+    const svgUrlToCopy = getSvgUrl();
+    optionsOpen = false;
+
+    let content = await getSource({
+      url: svgUrlToCopy,
+      optimize,
+    });
+
+    if (svgUrlToCopy) {
+      content = prefixSvgIds(content, getPrefixFromSvgUrl(svgUrlToCopy));
+    }
+
+    // Convert SVG attributes to React format
+    content = convertSvgToReact(content);
+
+    await clipboard(content);
+
+    const category = Array.isArray(svgInfo.category)
+      ? svgInfo.category.sort().join(" - ")
+      : svgInfo.category;
+
+    toast.success("Copied React-optimized SVG to clipboard", {
       description: `${svgInfo.title} - ${category}`,
     });
   };
@@ -446,6 +475,15 @@
           >
             <ClipboardIcon size={16} strokeWidth={2} />
             <span>Copy SVG</span>
+          </Button>
+          <Button
+            variant="outline"
+            class="justify-start"
+            title="Copy SVG with React-optimized attributes (clipRule, className, etc.)"
+            onclick={() => copyToClipboardReactOptimized()}
+          >
+            <React size={18} />
+            <span>Copy React Optimized</span>
           </Button>
         </section>
       </Tabs.Content>
